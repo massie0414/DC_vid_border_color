@@ -47,6 +47,22 @@ static void hue_to_rgb(int h, uint8_t *r, uint8_t *g, uint8_t *b) {
     }
 }
 
+/*
+ * vid_border_color() でボーダー色を設定し、直前のボーダー色を返す。
+ *
+ * Flycast には「ボーダー色がちょうど純粋な青 (0x0000FF) のときは黒で描画する」
+ * という特定ゲーム向けの回避処理があり、R=0 G=0 B=255 を指定すると
+ * ボーダーが黒く表示されてしまう。実機では問題ないが、Flycast でも青く
+ * 見えるように、その場合だけ B を 254 にして設定する（見た目はほぼ同じ）。
+ * 実際に設定した値が分かるよう、r/g/b は書き換えて呼び出し元に返す。
+ */
+static uint32_t set_border(uint8_t *r, uint8_t *g, uint8_t *b) {
+    if(*r == 0 && *g == 0 && *b == 0xff)
+        *b = 0xfe;
+
+    return vid_border_color(*r, *g, *b);
+}
+
 /* 画面中央（フレームバッファ）に情報を表示する */
 static void draw_info(uint8_t r, uint8_t g, uint8_t b, uint32_t old_color,
                       const char *mode) {
@@ -130,7 +146,7 @@ int main(int argc, char **argv) {
 
         /* ここがメイン: ボーダー色を設定する。戻り値は直前のボーダー色 (RGB888) */
         if(redraw) {
-            last_return = vid_border_color(r, g, b);
+            last_return = set_border(&r, &g, &b);
             vid_waitvbl();
             draw_info(r, g, b, last_return, mode);
             redraw = false;
